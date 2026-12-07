@@ -1,17 +1,36 @@
-const { createClient } = require("redis");
+const { redis } = require("./client");
 
-const redis = createClient({
-  url: process.env.REDIS_URL
-});
+const acquireLock = async (key) => {
+  const token = require("crypto").randomUUID();
 
-redis.on("error", (err) => {
-  console.error("Redis Error:", err.message);
-});
+  const result = await redis.set(key, token, {
+    NX: true,
+    EX: 30
+  });
 
-const connectRedis = async () => {
-  if (!redis.isOpen) {
-    await redis.connect();
+  if (result !== "OK") {
+    throw new Error("Ride is currently locked. Please try again.");
   }
+
+  return token;
 };
 
-module.exports = { redis, connectRedis };
+const releaseLock = async (key, token) => {
+  const script = `
+    if redis.call("GET", KEYS[1]) == ARGV[1] then
+      return redis.call("DEL", KEYS[1])
+    else
+      return 0
+    end
+  `;
+
+  await redis.eval(script, {
+    keys: [key],
+    arguments: [token]
+  });
+};
+
+module.exports = {
+  acquireLock,
+  releaseLock
+};

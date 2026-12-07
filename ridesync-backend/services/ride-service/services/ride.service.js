@@ -402,8 +402,94 @@ async function getMyRides(userId) {
     return result.rows;
 }
 
+
+async function getInternalRide(rideId) {
+    const result = await db.query(
+        `SELECT
+            r.id,
+            r.driver_id,
+            p.user_id AS driver_user_id,
+            r.vehicle_id,
+            r.source,
+            r.destination,
+            r.departure_date,
+            r.departure_time,
+            r.total_seats,
+            r.available_seats,
+            r.status
+         FROM rides r
+         JOIN driver_profiles p ON p.id = r.driver_id
+         WHERE r.id = $1`,
+        [rideId]
+    );
+
+    if (!result.rows.length) {
+        throw new Error("Ride not found");
+    }
+
+    return result.rows[0];
+}
+
+async function reserveSeats(rideId, seats) {
+    if (!Number.isInteger(seats) || seats < 1 || seats > 4) {
+        throw new Error("Invalid seat count");
+    }
+
+    const result = await db.query(
+        `UPDATE rides
+         SET available_seats = available_seats - $1
+         WHERE id = $2
+           AND status = 'SCHEDULED'
+           AND available_seats >= $1
+         RETURNING id, total_seats, available_seats, status`,
+        [seats, rideId]
+    );
+
+    if (!result.rows.length) {
+        const ride = await db.query(
+            "SELECT id, available_seats, status FROM rides WHERE id = $1",
+            [rideId]
+        );
+
+        if (!ride.rows.length) {
+            throw new Error("Ride not found");
+        }
+
+        if (ride.rows[0].status !== "SCHEDULED") {
+            throw new Error("Ride is not available for booking");
+        }
+
+        throw new Error("Not enough available seats");
+    }
+
+    return result.rows[0];
+}
+
+async function releaseSeats(rideId, seats) {
+    if (!Number.isInteger(seats) || seats < 1 || seats > 4) {
+        throw new Error("Invalid seat count");
+    }
+
+    const result = await db.query(
+        `UPDATE rides
+         SET available_seats = LEAST(total_seats, available_seats + $1)
+         WHERE id = $2
+         RETURNING id, total_seats, available_seats, status`,
+        [seats, rideId]
+    );
+
+    if (!result.rows.length) {
+        throw new Error("Ride not found");
+    }
+
+    return result.rows[0];
+}
+
 module.exports = {
     publishRide,
     searchRides,
-    getMyRides
+    getMyRides,
+    getInternalRide,
+    reserveSeats,
+    releaseSeats
 };

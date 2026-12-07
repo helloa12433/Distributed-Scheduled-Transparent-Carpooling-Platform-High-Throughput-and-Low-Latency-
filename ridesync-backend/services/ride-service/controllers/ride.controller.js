@@ -70,9 +70,78 @@ async function getMyRides(req, res) {
         });
     }
 }
+async function getInternalRide(req, res) {
+    try {
+        const ride = await rideService.getInternalRide(
+            Number(req.params.id)
+        );
 
+        res.status(200).json({
+            success: true,
+            data: ride
+        });
+    } catch (error) {
+        res.status(error.message === "Ride not found" ? 404 : 500).json({
+            success: false,
+            message: error.message
+        });
+    }
+}
+
+async function reserveSeats(req, res) {
+    try {
+        const ride = await rideService.reserveSeats(
+            Number(req.params.id),
+            req.body.seats
+        );
+
+        res.status(200).json({
+            success: true,
+            message: "Seats reserved successfully",
+            data: ride
+        });
+    } catch (error) {
+        const status =
+            error.message === "Ride not found" ? 404 :
+            error.message.includes("Invalid") ||
+            error.message.includes("available") ||
+            error.message.includes("seats") ? 400 : 500;
+
+        res.status(status).json({
+            success: false,
+            message: error.message
+        });
+    }
+}
+
+async function releaseSeats(req, res) {
+    try {
+        const ride = await rideService.releaseSeats(
+            Number(req.params.id),
+            req.body.seats
+        );
+
+        res.status(200).json({
+            success: true,
+            message: "Seats released successfully",
+            data: ride
+        });
+    } catch (error) {
+        const status =
+            error.message === "Ride not found" ? 404 :
+            error.message.includes("Invalid") ? 400 : 500;
+
+        res.status(status).json({
+            success: false,
+            message: error.message
+        });
+    }
+}
 module.exports = {
     publishRide,
     searchRides,
-    getMyRides
+    getMyRides,
+    getInternalRide,
+    reserveSeats,
+    releaseSeats
 };

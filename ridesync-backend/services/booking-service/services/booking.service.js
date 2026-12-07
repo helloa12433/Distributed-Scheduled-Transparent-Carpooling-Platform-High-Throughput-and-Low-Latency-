@@ -4,6 +4,12 @@ const { acquireLock, releaseLock } = require("../redis/lock");
 const rideServiceUrl = process.env.RIDE_SERVICE_URL;
 const internalToken = process.env.INTERNAL_SERVICE_TOKEN;
 
+console.log("Booking Service Internal Auth:", {
+    tokenLoaded: Boolean(internalToken),
+    tokenLength: internalToken?.length,
+    rideServiceUrl
+});
+
 const callRideService = async (path, method = "GET", body = null) => {
   const response = await fetch(`${rideServiceUrl}${path}`, {
     method,
